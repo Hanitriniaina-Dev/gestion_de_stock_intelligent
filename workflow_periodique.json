@@ -1,0 +1,240 @@
+{
+  "name": "Alerte_Stock_Periodique",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b1212370-4a19-4caa-a503-88a40d13f219",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH StockActuel AS (\n    SELECT \n        p.id_produit,\n        p.nom,\n        p.stock_initial + \n        COALESCE(SUM(CASE WHEN m.type_mouvement = 'ENTREE' THEN m.quantite ELSE 0 END), 0) -\n        COALESCE(SUM(CASE WHEN m.type_mouvement = 'SORTIE' THEN m.quantite ELSE 0 END), 0) +\n        COALESCE(SUM(CASE WHEN m.type_mouvement = 'CORRECTION' THEN m.quantite ELSE 0 END), 0) AS stock_courant\n    FROM produit p\n    LEFT JOIN mouvement m ON p.id_produit = m.id_produit\n    GROUP BY p.id_produit, p.nom, p.stock_initial\n),\nConsoMoyenne AS (\n    SELECT \n        id_produit,\n        SUM(quantite) / 30.0 AS conso_moy_jour\n    FROM mouvement\n    WHERE type_mouvement = 'SORTIE' \n      AND date_mouvement >= (CURRENT_DATE - INTERVAL '30 days')\n    GROUP BY id_produit\n)\nSELECT \n    sa.id_produit,\n    sa.nom,\n    sa.stock_courant,\n    COALESCE(cm.conso_moy_jour, 0) AS conso_moy_jour,\n    (COALESCE(cm.conso_moy_jour, 0) * p.delai_fournisseur_jours) + (COALESCE(cm.conso_moy_jour, 0) * 2) AS seuil_calcule\nFROM StockActuel sa\nJOIN produit p ON sa.id_produit = p.id_produit\nLEFT JOIN ConsoMoyenne cm ON sa.id_produit = cm.id_produit\nWHERE sa.stock_courant <= ((COALESCE(cm.conso_moy_jour, 0) * p.delai_fournisseur_jours) + (COALESCE(cm.conso_moy_jour, 0) * 2))\n  AND p.actif = TRUE;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "44ed0511-11fa-4175-8007-c0eee3290093",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "Sb9zLc5RUtu0BlWr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "alerte",
+          "mode": "list",
+          "cachedResultName": "alerte"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_produit": "={{ $json.id_produit }}",
+            "stock_constate": "={{ $json.stock_courant }}",
+            "seuil_calcule": "={{ $json.seuil_calcule }}",
+            "quantite_proposee": "={{ $json.seuil_calcule - $json.stock_courant }}",
+            "type_alerte": "=\"STOCK_CRITIQUE\"",
+            "statut_traitement": "=\"NOUVEAU\""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id_alerte",
+              "displayName": "id_alerte",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "id_produit",
+              "displayName": "id_produit",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date_generation",
+              "displayName": "date_generation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "type_alerte",
+              "displayName": "type_alerte",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stock_constate",
+              "displayName": "stock_constate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "seuil_calcule",
+              "displayName": "seuil_calcule",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quantite_proposee",
+              "displayName": "quantite_proposee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "statut_traitement",
+              "displayName": "statut_traitement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "05b53c0c-6fa3-4819-a9b1-200a11433025",
+      "name": "Insert rows in a table",
+      "credentials": {
+        "postgres": {
+          "id": "Sb9zLc5RUtu0BlWr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "rasolofonirinahanitriniaina05@gmail.com",
+        "toEmail": "raphaelrandrianaivo1@gmail.com",
+        "subject": "=Alerte Stock Critique : {{ $json.nom }}",
+        "emailFormat": "text",
+        "text": "=Alerte générée pour le produit : {{ $json.nom }}\nStock actuel : {{ $json.stock_courant }}\nSeuil critique : {{ $json.seuil_calcule }}\nQuantité à commander : {{ $json.seuil_calcule - $json.stock_courant }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        672,
+        0
+      ],
+      "id": "5e2402be-f659-4258-bff6-84a4ef535e59",
+      "name": "Send an Email",
+      "webhookId": "c1629d89-f088-41b2-aebf-880f0c3df877",
+      "credentials": {
+        "smtp": {
+          "id": "yvaiGsNxMGO5xUb2",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Insert rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert rows in a table": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "1729a215-dc18-4df0-a9b3-cd1340336ba6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "00cbc84ac74092b4b8708c04fae8705a086968fb66cdd057ae2f5a24ba7210cc"
+  },
+  "nodeGroups": [],
+  "id": "5el3Nzi8oOmyk94m",
+  "tags": []
+}

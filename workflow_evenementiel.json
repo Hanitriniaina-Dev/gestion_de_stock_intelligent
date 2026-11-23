@@ -1,0 +1,200 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "alerte-mouvement",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "03885686-c3f3-43c8-bcac-b2f4f3f63794",
+      "name": "Webhook",
+      "webhookId": "c395f67a-7597-4672-b4e9-8d27459d2802"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH StockActuel AS (\n    SELECT \n        p.id_produit,\n        p.nom,\n        p.stock_initial + \n        COALESCE(SUM(CASE WHEN m.type_mouvement = 'ENTREE' THEN m.quantite ELSE 0 END), 0) -\n        COALESCE(SUM(CASE WHEN m.type_mouvement = 'SORTIE' THEN m.quantite ELSE 0 END), 0) +\n        COALESCE(SUM(CASE WHEN m.type_mouvement = 'CORRECTION' THEN m.quantite ELSE 0 END), 0) AS stock_courant\n    FROM produit p\n    LEFT JOIN mouvement m ON p.id_produit = m.id_produit\n    GROUP BY p.id_produit, p.nom, p.stock_initial\n),\nConsoMoyenne AS (\n    SELECT \n        id_produit,\n        SUM(quantite) / 30.0 AS conso_moy_jour\n    FROM mouvement\n    WHERE type_mouvement = 'SORTIE' \n      AND date_mouvement >= (CURRENT_DATE - INTERVAL '30 days')\n    GROUP BY id_produit\n)\nSELECT \n    sa.id_produit,\n    sa.nom,\n    sa.stock_courant,\n    COALESCE(cm.conso_moy_jour, 0) AS conso_moy_jour,\n    (COALESCE(cm.conso_moy_jour, 0) * p.delai_fournisseur_jours) + (COALESCE(cm.conso_moy_jour, 0) * 2) AS seuil_calcule\nFROM StockActuel sa\nJOIN produit p ON sa.id_produit = p.id_produit\nLEFT JOIN ConsoMoyenne cm ON sa.id_produit = cm.id_produit\nWHERE sa.stock_courant <= ((COALESCE(cm.conso_moy_jour, 0) * p.delai_fournisseur_jours) + (COALESCE(cm.conso_moy_jour, 0) * 2))\n  AND p.actif = TRUE;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "53eb8a88-eb66-4ad6-90aa-a62e59a6a9ec",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "Sb9zLc5RUtu0BlWr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "alerte",
+          "mode": "list",
+          "cachedResultName": "alerte"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_produit": "={{ $json.id_produit }}",
+            "stock_constate": "={{ $json.stock_courant }}",
+            "seuil_calcule": "={{ $json.seuil_calcule }}",
+            "quantite_proposee": "={{ $json.seuil_calcule - $json.stock_courant }}",
+            "type_alerte": "=\"STOCK_CRITIQUE\"",
+            "statut_traitement": "=\"NOUVEAU\""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id_alerte",
+              "displayName": "id_alerte",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "id_produit",
+              "displayName": "id_produit",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date_generation",
+              "displayName": "date_generation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "type_alerte",
+              "displayName": "type_alerte",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stock_constate",
+              "displayName": "stock_constate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "seuil_calcule",
+              "displayName": "seuil_calcule",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quantite_proposee",
+              "displayName": "quantite_proposee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "statut_traitement",
+              "displayName": "statut_traitement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "e6ab85cc-9eab-4e3d-8f4e-500d22721098",
+      "name": "Insert rows in a table",
+      "credentials": {
+        "postgres": {
+          "id": "Sb9zLc5RUtu0BlWr",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Insert rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "2ef14968-a016-4d3b-80c2-e65f0312fdfb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "00cbc84ac74092b4b8708c04fae8705a086968fb66cdd057ae2f5a24ba7210cc"
+  },
+  "nodeGroups": [],
+  "id": "7uzFPUuzR0UPsCOy",
+  "tags": []
+}
