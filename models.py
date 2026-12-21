@@ -2,7 +2,6 @@ from sqlalchemy import create_engine, Column, Integer, String, Numeric, Date, Da
 from sqlalchemy.orm import declarative_base, relationship
 from datetime import datetime
 
-# ⚠️ REMPLACE 'ton_mot_de_passe' par le mot de passe de ton PostgreSQL
 DATABASE_URL = "postgresql://postgres:2914@localhost:5000/stock_db"
 
 Base = declarative_base()

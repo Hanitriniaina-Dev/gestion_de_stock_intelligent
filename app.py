@@ -20,9 +20,7 @@ session = Session()
 st.sidebar.title("Navigation")
 menu = st.sidebar.radio("Aller à :", ["Tableau de bord", "Produits", "Mouvements", "Analyse / Prévision", "Alertes"])
 
-# ==========================================
 # 1. TABLEAU DE BORD
-# ==========================================
 if menu == "Tableau de bord":
     st.title("📦 Tableau de bord")
     st.markdown("Vue d'ensemble de votre stock.")
@@ -56,9 +54,7 @@ if menu == "Tableau de bord":
     else:
         st.success("Aucun produit n'est actuellement en situation critique.")
 
-# ==========================================
 # 2. PRODUITS
-# ==========================================
 elif menu == "Produits":
     st.title("📋 Référentiel des Produits")
     df_produits = calculs.get_produits()
@@ -68,9 +64,7 @@ elif menu == "Produits":
     
     st.dataframe(df_produits[['reference', 'nom', 'unite', 'stock_initial', 'stock_courant', 'delai_fournisseur_jours']], use_container_width=True)
 
-# ==========================================
 # 3. MOUVEMENTS
-# ==========================================
 elif menu == "Mouvements":
     st.title("🔄 Enregistrement des Mouvements")
     
@@ -133,9 +127,7 @@ elif menu == "Mouvements":
     df_mvts = pd.read_sql("SELECT m.id_mouvement, p.nom, m.date_mouvement, m.type_mouvement, m.quantite, m.commentaire FROM mouvement m JOIN produit p ON m.id_produit = p.id_produit ORDER BY m.date_mouvement DESC LIMIT 20", engine)
     st.dataframe(df_mvts, use_container_width=True)
 
-# ==========================================
 # 4. ANALYSE / PRÉVISION
-# ==========================================
 elif menu == "Analyse / Prévision":
     st.title("📈 Analyse et Prévision")
     
@@ -176,9 +168,7 @@ elif menu == "Analyse / Prévision":
     else:
         st.warning("Aucune sortie enregistrée pour ce produit.")
 
-# ==========================================
 # 5. ALERTES
-# ==========================================
 elif menu == "Alertes":
     st.title("🚨 Gestion des Alertes")
     
